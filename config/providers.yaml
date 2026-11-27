@@ -1,0 +1,221 @@
+# =====================================================================
+#  AI PROVAYDERLƏRİ ("xadimələr komandası")
+# =====================================================================
+#  Hər provayder üçün:
+#    adapter      - hansı adapter işləyəcək (openai_compat əksəriyyəti əhatə edir)
+#    base_url     - API ünvanı
+#    api_key_env  - açarın .env faylındakı dəyişən adı
+#  Açarı .env-də olmayan provayderlər avtomatik olaraq atlanır.
+#
+#  Hər model üçün ("xadimənin kartoçkası"):
+#    tier            1 = güclü (koordinator, analitik), 2 = orta, 3 = yüngül/sürətli
+#    rpm / rpd       dəqiqəlik / gündəlik limit (pulsuz tier-ə görə AZ yazın)
+#    json_mode       response_format=json_object dəstəkləyirmi
+#    trains_on_data  pulsuz tier datanı öyrənmə üçün saxlaya bilərmi
+#                    (true olanlara --sensitive rejimində tapşırıq verilmir)
+#    roles           boşdursa bütün rollar; məs. [worker] yalnız işçi olaraq
+#
+#  DİQQƏT: Pulsuz modellərin adları və limitləri tez-tez dəyişir.
+#  Yoxlamaq üçün:   python -m osint check
+#  Siyahı üçün:     python -m osint models <provider>
+#  Yeni provayder əlavə etmək = aşağıya yeni blok yazmaq.
+# =====================================================================
+
+model_defaults:
+  tier: 2
+  rpm: 15
+  rpd: 500
+  context: 32000
+  max_output: 2048
+  json_mode: false
+  trains_on_data: true
+  max_concurrent: 2
+  temperature: 0.2
+
+providers:
+
+  groq:
+    adapter: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model_defaults: {json_mode: true, trains_on_data: false, rpm: 25, rpd: 1000}
+    models:
+      - {name: llama-3.3-70b-versatile, tier: 1, context: 128000}
+      - {name: openai/gpt-oss-120b, tier: 1, context: 128000}
+      - {name: qwen/qwen3-32b, tier: 2, context: 128000}
+      - {name: llama-3.1-8b-instant, tier: 3, rpm: 30, rpd: 10000, context: 128000}
+
+  gemini:
+    adapter: openai_compat
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key_env: GEMINI_API_KEY
+    model_defaults: {json_mode: true, trains_on_data: true, context: 1000000}
+    models:
+      - {name: gemini-2.5-flash, tier: 1, rpm: 8, rpd: 250, max_output: 4096}
+      - {name: gemini-2.5-flash-lite, tier: 2, rpm: 12, rpd: 1000}
+
+  mistral:
+    adapter: openai_compat
+    base_url: https://api.mistral.ai/v1
+    api_key_env: MISTRAL_API_KEY
+    model_defaults: {json_mode: true, trains_on_data: true, rpm: 2, max_concurrent: 1}
+    models:
+      - {name: mistral-small-latest, tier: 2}
+      - {name: mistral-large-latest, tier: 1}
+
+  openrouter:
+    adapter: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    headers: {HTTP-Referer: "https://github.com/osint-multi-agent", X-Title: "OSINT Multi-Agent"}
+    model_defaults: {trains_on_data: true, rpm: 15, rpd: 50, max_concurrent: 1}
+    models:
+      - {name: "meta-llama/llama-3.3-70b-instruct:free", tier: 1}
+      - {name: "deepseek/deepseek-chat-v3-0324:free", tier: 1}
+      - {name: "qwen/qwen3-235b-a22b:free", tier: 1}
+      - {name: "mistralai/mistral-small-3.2-24b-instruct:free", tier: 2}
+
+  cerebras:
+    adapter: openai_compat
+    base_url: https://api.cerebras.ai/v1
+    api_key_env: CEREBRAS_API_KEY
+    model_defaults: {json_mode: true, trains_on_data: false, rpm: 25, rpd: 10000}
+    models:
+      - {name: gpt-oss-120b, tier: 1, context: 64000}
+      - {name: qwen-3-32b, tier: 2}
+      - {name: llama3.1-8b, tier: 3}
+
+  github:
+    adapter: openai_compat
+    base_url: https://models.github.ai/inference
+    api_key_env: GITHUB_TOKEN
+    model_defaults: {trains_on_data: false, rpm: 10, rpd: 50, max_concurrent: 1, context: 8000, max_output: 2000}
+    models:
+      - {name: openai/gpt-4.1-mini, tier: 1, rpm: 15, rpd: 150}
+      - {name: openai/gpt-4.1, tier: 1}
+
+  sambanova:
+    adapter: openai_compat
+    base_url: https://api.sambanova.ai/v1
+    api_key_env: SAMBANOVA_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 10}
+    models:
+      - {name: Meta-Llama-3.3-70B-Instruct, tier: 1}
+      - {name: Meta-Llama-3.1-8B-Instruct, tier: 3}
+
+  nvidia:
+    adapter: openai_compat
+    base_url: https://integrate.api.nvidia.com/v1
+    api_key_env: NVIDIA_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 30}
+    models:
+      - {name: meta/llama-3.3-70b-instruct, tier: 1}
+      - {name: mistralai/mistral-small-24b-instruct, tier: 2}
+
+  huggingface:
+    adapter: openai_compat
+    base_url: https://router.huggingface.co/v1
+    api_key_env: HF_TOKEN
+    model_defaults: {trains_on_data: false, rpm: 10, rpd: 200}
+    models:
+      - {name: meta-llama/Llama-3.3-70B-Instruct, tier: 1}
+
+  cohere:
+    adapter: openai_compat
+    base_url: https://api.cohere.ai/compatibility/v1
+    api_key_env: COHERE_API_KEY
+    model_defaults: {trains_on_data: true, rpm: 10, rpd: 30, max_concurrent: 1}
+    models:
+      - {name: command-a-03-2025, tier: 1}
+      - {name: command-r7b-12-2024, tier: 3}
+
+  # --- github.com/OuterSpacee/free-ai-apis siyahısından əlavə olunanlar ---
+  # Bunların çoxu daimi pulsuz deyil, qeydiyyatda kredit verir. Model adlarını
+  # `python -m osint models <provider>` ilə yoxlayın.
+
+  together:
+    adapter: openai_compat
+    base_url: https://api.together.xyz/v1
+    api_key_env: TOGETHER_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 10}
+    models:
+      - {name: meta-llama/Llama-3.3-70B-Instruct-Turbo, tier: 1}
+
+  fireworks:
+    adapter: openai_compat
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_env: FIREWORKS_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 10}
+    models:
+      - {name: accounts/fireworks/models/llama-v3p3-70b-instruct, tier: 1}
+
+  deepinfra:
+    adapter: openai_compat
+    base_url: https://api.deepinfra.com/v1/openai
+    api_key_env: DEEPINFRA_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 10}
+    models:
+      - {name: meta-llama/Llama-3.3-70B-Instruct, tier: 1}
+
+  hyperbolic:
+    adapter: openai_compat
+    base_url: https://api.hyperbolic.xyz/v1
+    api_key_env: HYPERBOLIC_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 10}
+    models:
+      - {name: meta-llama/Llama-3.3-70B-Instruct, tier: 1}
+
+  novita:
+    adapter: openai_compat
+    base_url: https://api.novita.ai/v3/openai
+    api_key_env: NOVITA_API_KEY
+    model_defaults: {trains_on_data: false, rpm: 10}
+    models:
+      - {name: meta-llama/llama-3.3-70b-instruct, tier: 1}
+
+  aimlapi:
+    adapter: openai_compat
+    base_url: https://api.aimlapi.com/v1
+    api_key_env: AIMLAPI_KEY
+    model_defaults: {trains_on_data: true, rpm: 5, rpd: 50, max_concurrent: 1}
+    models:
+      - {name: meta-llama/Llama-3.3-70B-Instruct-Turbo, tier: 1}
+
+  deepseek:
+    adapter: openai_compat
+    base_url: https://api.deepseek.com/v1
+    api_key_env: DEEPSEEK_API_KEY
+    model_defaults: {json_mode: true, trains_on_data: false, rpm: 30}
+    models:
+      - {name: deepseek-chat, tier: 1, context: 64000}
+
+  # LM Studio: lokal model serveri (lmstudio.ai). Serveri işə salıb enabled: true edin.
+  lmstudio:
+    adapter: openai_compat
+    base_url: http://localhost:1234/v1
+    enabled: false
+    timeout: 180
+    model_defaults: {trains_on_data: false, rpm: 1000, rpd: 100000, max_concurrent: 1}
+    models:
+      - {name: local-model, tier: 2}
+
+  # Lokal model (Ollama). Data kompüterinizdən çıxmır → həssas mövzular üçün ideal.
+  # İstifadə: ollama.com-dan quraşdırın, `ollama pull llama3.1`, sonra enabled: true edin.
+  ollama:
+    adapter: openai_compat
+    base_url: http://localhost:11434/v1
+    enabled: false
+    timeout: 180
+    model_defaults: {trains_on_data: false, rpm: 1000, rpd: 100000, max_concurrent: 1}
+    models:
+      - {name: llama3.1, tier: 2}
+
+  # Testlər üçün saxta provayder (internet tələb etmir): python -m osint demo
+  demo:
+    adapter: fake
+    enabled: false
+    model_defaults: {trains_on_data: false, rpm: 1000, rpd: 100000, max_concurrent: 4}
+    models:
+      - {name: demo-strong, tier: 1}
+      - {name: demo-medium, tier: 2}
+      - {name: demo-light, tier: 3}

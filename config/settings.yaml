@@ -1,0 +1,23 @@
+# Ümumi parametrlər
+default_mode: standard
+report_language: en          # yekun hesabatın dili (en, az, ru, tr ...)
+saturation_window: 3         # otaqda son N tapşırıq yeni fakt gətirməsə, otaq "doymuş" sayılır
+llm_cache_ttl_hours: 24
+tool_cache_ttl_hours: 12
+observation_max_chars: 5000  # agentə göstərilən alət nəticəsinin maksimum uzunluğu
+db_path: data/osint.db
+
+# Rejimlər: büdcə limitləri sistemin sonsuz işləməsinin qarşısını alır
+modes:
+  quick:
+    max_workers: 4
+    verify_max_facts: 10
+    budget: {max_llm_calls: 80, max_tool_calls: 100, max_tasks: 12, max_depth: 1, max_minutes: 8, worker_steps: 5}
+  standard:
+    max_workers: 8
+    verify_max_facts: 25
+    budget: {max_llm_calls: 300, max_tool_calls: 400, max_tasks: 40, max_depth: 2, max_minutes: 25, worker_steps: 6}
+  deep:
+    max_workers: 20
+    verify_max_facts: 60
+    budget: {max_llm_calls: 1200, max_tool_calls: 1500, max_tasks: 150, max_depth: 3, max_minutes: 90, worker_steps: 8}

@@ -1,0 +1,55 @@
+# =====================================================================
+#  OTAQ ŞABLONLARI ("evin planı")
+# =====================================================================
+#  Koordinator mövzunun tipini müəyyən edir və uyğun şablonu əsas
+#  götürərək konkret mövzu üçün otaqlar (tapşırıqlar) yaradır.
+#  Şablonlar sistemin "təcrübəsi"dir: istədiyiniz kimi dəyişin, yenisini əlavə edin.
+#  {topic} yerinə mövzu yazılır.
+# =====================================================================
+
+organization:
+  - {room: identity, objective: "{topic}: rəsmi adı, qeydiyyat ölkəsi, yaranma tarixi, hüquqi forması, rəsmi saytı"}
+  - {room: leadership, objective: "{topic}: rəhbərliyi, təsisçiləri, sahiblik strukturu (yalnız ictimai rollar)"}
+  - {room: business, objective: "{topic}: fəaliyyət sahəsi, məhsullar, maliyyə göstəriciləri, əsas müştəri/tərəfdaşlar"}
+  - {room: news, objective: "{topic}: son 12 ayın əsas xəbərləri və hadisələri"}
+  - {room: legal_risk, objective: "{topic}: məhkəmə işləri, sanksiyalar, cərimələr, skandallar"}
+  - {room: digital, objective: "{topic}: rəsmi domenləri, texniki infrastrukturu, sosial media hesabları"}
+  - {room: affiliates, objective: "{topic}: törəmə və bağlı şirkətlər, birləşmə/satınalmalar"}
+
+event:
+  - {room: timeline, objective: "{topic}: hadisələrin xronologiyası, tarix və yer"}
+  - {room: actors, objective: "{topic}: iştirakçı tərəflər, təşkilatlar və onların rolu"}
+  - {room: official, objective: "{topic}: rəsmi açıqlamalar (dövlət qurumları, beynəlxalq təşkilatlar)"}
+  - {room: media_local, objective: "{topic}: yerli mediada işıqlandırma (yerli dillərdə)"}
+  - {room: media_intl, objective: "{topic}: beynəlxalq mediada işıqlandırma"}
+  - {room: impact, objective: "{topic}: nəticələri, təsiri, rəqəmlər"}
+  - {room: disputes, objective: "{topic}: mübahisəli məqamlar, ziddiyyətli iddialar, dezinformasiya"}
+
+technology:
+  - {room: overview, objective: "{topic}: nədir, necə işləyir, kim hazırlayıb"}
+  - {room: history, objective: "{topic}: yaranma tarixi və inkişaf mərhələləri"}
+  - {room: players, objective: "{topic}: əsas şirkətlər, layihələr, rəqiblər"}
+  - {room: research, objective: "{topic}: elmi məqalələr, texniki sənədlər, açıq kod"}
+  - {room: market, objective: "{topic}: bazar ölçüsü, investisiyalar, tətbiq sahələri"}
+  - {room: risks, objective: "{topic}: risklər, zəifliklər, tənzimləmə"}
+
+domain_or_infra:
+  - {room: registration, objective: "{topic}: domen/IP qeydiyyatı (RDAP), registrar, yaradılma tarixi"}
+  - {room: dns, objective: "{topic}: DNS qeydləri (A, MX, NS, TXT), hosting provayderi"}
+  - {room: subdomains, objective: "{topic}: subdomenlər və sertifikat tarixçəsi (Certificate Transparency)"}
+  - {room: history, objective: "{topic}: saytın arxiv tarixçəsi (Wayback Machine), məzmun dəyişiklikləri"}
+  - {room: owner, objective: "{topic}: saytın sahibi olan təşkilat və onun haqqında açıq məlumat"}
+  - {room: reputation, objective: "{topic}: təhlükəsizlik reputasiyası, xəbərlərdə adının keçməsi"}
+
+public_figure:
+  - {room: role, objective: "{topic}: ictimai vəzifəsi, karyerası, rəsmi bioqrafiyası"}
+  - {room: statements, objective: "{topic}: ictimai bəyanatları və mövqeləri"}
+  - {room: news, objective: "{topic}: son xəbərlər"}
+  - {room: affiliations, objective: "{topic}: ictimai əlaqəli təşkilatlar və vəzifələr"}
+
+general:
+  - {room: overview, objective: "{topic}: ümumi icmal və əsas faktlar"}
+  - {room: background, objective: "{topic}: tarixçə və kontekst"}
+  - {room: current, objective: "{topic}: son vəziyyət və xəbərlər"}
+  - {room: perspectives, objective: "{topic}: müxtəlif baxışlar, ekspert rəyləri, mübahisələr"}
+  - {room: data, objective: "{topic}: rəqəmlər, statistika, rəsmi data"}

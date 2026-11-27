@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Agent AI OSINT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' fill='none' stroke='%23F0B341' stroke-width='3'/%3E%3Cpath d='M3 16h11M18 3v13M18 21v8' stroke='%23F0B341' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#0F2236; --ink-2:#13293F; --ink-3:#183351; --line:#2C4968; --line-2:#3C5E82;
+  --chalk:#E6EDF3; --mute:#93A9BF; --faint:#5F7C99;
+  --amber:#F0B341; --amber-soft:rgba(240,179,65,.12); --green:#62C391; --red:#E2685B;
+  --grid:rgba(143,180,214,.07);
+  --sans:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:4px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--ink);color:var(--chalk);font:15px/1.55 var(--sans);font-stretch:100%;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;-webkit-font-smoothing:antialiased}
+a{color:var(--amber)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.app{display:grid;grid-template-columns:92px 1fr;min-height:100vh}
+
+/* ---------- rail ---------- */
+.rail{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);background:rgba(15,34,54,.92);
+  display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:6px}
+.mark{width:40px;height:40px;margin-bottom:18px}
+.rail a{width:76px;padding:10px 4px;border-radius:var(--r);text-decoration:none;color:var(--mute);
+  display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;position:relative}
+.rail a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+.rail a:hover{color:var(--chalk);background:var(--ink-3)}
+.rail a.on{color:var(--chalk);background:var(--ink-3);box-shadow:inset 3px 0 0 var(--amber)}
+.rail .live-dot{position:absolute;top:8px;right:18px;width:8px;height:8px;border-radius:50%;background:var(--amber);display:none}
+.rail .live-dot.show{display:block}
+
+main{padding:40px clamp(20px,4vw,56px) 80px;max-width:1440px;width:100%}
+.view{display:none}.view.on{display:block}
+h1,h2,h3{font-weight:700;line-height:1.1;margin:0}
+h2{font-size:28px;font-stretch:80%;letter-spacing:-.01em}
+h3{font-size:17px}
+.muted{color:var(--mute)}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+
+/* ---------- home ---------- */
+.hero{max-width:980px;padding:28px 0 8px}
+.hero h1{font-size:clamp(46px,8vw,104px);font-stretch:66%;font-weight:800;letter-spacing:-.02em;line-height:.92;text-transform:none}
+.hero h1 span{display:block;font-stretch:125%;font-weight:300;font-size:.34em;letter-spacing:.01em;color:var(--mute);margin-top:14px;line-height:1.2}
+.ask{margin-top:36px;border:2px solid var(--line-2);background:var(--ink-2);border-radius:var(--r);position:relative}
+.ask::before{content:"";position:absolute;inset:-8px;border:1px dashed var(--line);border-radius:6px;pointer-events:none}
+.ask textarea{width:100%;min-height:96px;resize:vertical;background:transparent;border:0;padding:22px 24px 8px;font-size:22px;line-height:1.35;outline:none}
+.ask textarea::placeholder{color:var(--faint)}
+.ask-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:12px 16px 16px 24px;border-top:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden}
+.seg button{background:transparent;border:0;padding:8px 14px;cursor:pointer;color:var(--mute);text-align:left;line-height:1.2}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button small{display:block;font-size:11px;color:var(--faint)}
+.seg button[aria-pressed=true]{background:var(--amber-soft);color:var(--chalk);box-shadow:inset 0 -2px 0 var(--amber)}
+.opts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.opts select{background:var(--ink);border:1px solid var(--line-2);border-radius:var(--r);padding:6px 8px}
+.opts label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.btn{background:var(--amber);color:#1a1405;border:0;border-radius:var(--r);padding:12px 22px;font-weight:700;cursor:pointer;font-size:15px}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--chalk);border:1px solid var(--line-2);font-weight:500}
+.btn.ghost:hover{border-color:var(--chalk)}
+.readiness{margin-top:16px;font-size:14px;color:var(--mute)}
+.readiness b{color:var(--chalk);font-weight:600}
+.err{color:var(--red)}
+
+.how{margin-top:72px}
+.how h2{margin-bottom:22px}
+.plan{display:grid;grid-template-columns:1fr 1.2fr 2.2fr 1.2fr 1fr;border:2px solid var(--chalk);border-radius:2px;min-height:210px}
+.plan > div{padding:18px 16px;border-right:2px solid var(--chalk);position:relative}
+.plan > div:last-child{border-right:0}
+.plan .n{font:500 12px var(--mono);color:var(--amber)}
+.plan h3{margin:8px 0 6px;font-stretch:85%;font-size:19px}
+.plan p{margin:0;color:var(--mute);font-size:13.5px}
+.plan > div:not(:last-child)::after{content:"";position:absolute;right:-2px;top:38%;width:2px;height:34px;background:var(--ink-2)}
+.plan .agents{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.plan .agents i{display:block;height:22px;border:1px solid var(--line-2)}
+.plan .agents i:nth-child(2),.plan .agents i:nth-child(5){border-color:var(--amber);background:var(--amber-soft)}
+.recent{margin-top:56px}
+.recent ul{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--line)}
+.recent li a{display:grid;grid-template-columns:60px 1fr auto;gap:16px;padding:12px 4px;border-bottom:1px solid var(--line);color:var(--chalk);text-decoration:none}
+.recent li a:hover{background:var(--ink-2)}
+
+/* ---------- live ---------- */
+.steps{display:flex;list-style:none;padding:0;margin:0 0 22px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;flex-wrap:wrap}
+.steps li{flex:1;min-width:120px;padding:10px 14px;color:var(--faint);font-size:13.5px;border-right:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.steps li:last-child{border-right:0}
+.steps li b{font:500 12px var(--mono)}
+.steps li.now{color:var(--chalk);background:var(--amber-soft);box-shadow:inset 0 -2px 0 var(--amber)}
+.steps li.ok{color:var(--mute)}
+.steps li.ok b{color:var(--green)}
+.metrics{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:22px}
+.metric{min-width:90px}
+.metric b{display:block;font-size:30px;font-stretch:75%;font-weight:700;line-height:1}
+.metric span{font-size:12.5px;color:var(--mute)}
+.live-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+.floor{border:3px solid var(--chalk);border-radius:2px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));background:rgba(19,41,63,.55)}
+.room{min-height:178px;padding:16px 16px 14px;border-right:2px solid rgba(230,237,243,.75);border-bottom:2px solid rgba(230,237,243,.75);position:relative;display:flex;flex-direction:column;gap:8px}
+.room::after{content:"";position:absolute;left:22px;bottom:-2px;width:34px;height:2px;background:var(--ink-2)}
+.room::before{content:"";position:absolute;left:22px;bottom:0;width:30px;height:30px;border-top-right-radius:30px;border-top:1px dashed var(--line-2);border-right:1px dashed var(--line-2);opacity:.8}
+.room .rname{font-weight:700;font-stretch:80%;font-size:18px;letter-spacing:.01em;word-break:break-word}
+.room .obj{font-size:13px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.room .trace{font:12px/1.5 var(--mono);color:var(--faint);margin-top:auto;padding-left:40px;min-height:36px}
+.room .trace div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room .trace .bad{color:var(--red)}
+.room .foot{display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:12px;color:var(--mute);padding-left:40px}
+.room .who{display:flex;gap:4px;flex-wrap:wrap}
+.room.wait{opacity:.55}
+.room.active{background:repeating-linear-gradient(135deg,var(--amber-soft) 0 8px,transparent 8px 16px)}
+.room.active .rname::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-left:8px;vertical-align:middle;animation:blink 1.2s infinite}
+.room.done{background:rgba(98,195,145,.05)}
+.room.done .rname{color:var(--green)}
+.room.partial .rname,.room.failed .rname{color:var(--red)}
+.tag{display:inline-block;font:11.5px var(--mono);border:1px solid var(--line-2);border-radius:3px;padding:1px 6px;color:var(--mute);white-space:nowrap}
+.tag.lead{border-color:var(--amber);color:var(--amber)}
+@keyframes blink{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.side{display:flex;flex-direction:column;gap:20px;position:sticky;top:20px}
+.panel{border:1px solid var(--line);background:rgba(19,41,63,.9);border-radius:var(--r)}
+.panel h3{padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between}
+.feed{max-height:340px;overflow:auto;padding:4px 0}
+.fact{padding:10px 14px;border-bottom:1px solid rgba(44,73,104,.6);font-size:13.5px}
+.fact:last-child{border-bottom:0}
+.fact .src{display:block;font-size:12px;color:var(--faint);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rate{display:inline-block;min-width:30px;text-align:center;font:500 12px var(--mono);border-radius:3px;padding:1px 5px;margin-right:6px;border:1px solid}
+.rate.c1,.rate.c2{color:var(--green);border-color:var(--green)}
+.rate.c3{color:var(--amber);border-color:var(--amber)}
+.rate.c4,.rate.c6{color:var(--mute);border-color:var(--line-2)}
+.rate.c5{color:var(--red);border-color:var(--red)}
+.log{max-height:300px;overflow:auto;font:12px/1.55 var(--mono);padding:10px 14px;color:var(--mute)}
+.log div{white-space:pre-wrap;word-break:break-word}
+.log .t{color:var(--faint)}
+.log .w{color:var(--amber)}
+.log .e{color:var(--red)}
+.log .g{color:var(--green)}
+.banner{border:2px solid var(--green);background:rgba(98,195,145,.07);padding:16px 18px;border-radius:var(--r);margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.banner.bad{border-color:var(--red);background:rgba(226,104,91,.07)}
+.empty{border:2px dashed var(--line-2);padding:48px;text-align:center;color:var(--mute);border-radius:var(--r)}
+.empty p{margin:0 0 16px}
+
+/* ---------- tables, report ---------- */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12.5px;padding:10px;border-bottom:1px solid var(--line-2)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--ink-2)}
+.status{font:12px var(--mono)}
+.status.done{color:var(--green)}.status.refused,.status.failed{color:var(--red)}.status.running{color:var(--amber)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.tabs button{background:none;border:0;padding:10px 16px;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--chalk);border-bottom-color:var(--amber)}
+.report{max-width:76ch;font-size:15.5px;line-height:1.65}
+.report h1{font-size:34px;font-stretch:72%;margin:8px 0 18px}
+.report h2{font-size:23px;margin:34px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
+.report h3{font-size:17px;margin:24px 0 8px}
+.report table{font-size:13px;margin:14px 0;display:block;overflow-x:auto}
+.report code{font:13px var(--mono);background:var(--ink-3);padding:1px 5px;border-radius:3px}
+.report blockquote{margin:12px 0;padding:6px 16px;border-left:3px solid var(--amber);color:var(--mute)}
+.answer{margin:10px 0 28px;padding:18px 22px;border:2px solid var(--amber);border-left-width:6px;background:var(--amber-soft);color:var(--chalk);font-size:18px;line-height:1.5;border-radius:var(--r)}
+.banner .answer{margin:12px 0 0;font-size:16px;width:100%}
+.report hr{border:0;border-top:1px dashed var(--line-2);margin:28px 0}
+.cite{font:500 11.5px var(--mono);color:var(--amber);text-decoration:none;vertical-align:1px;margin-left:3px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:transparent;border:1px solid var(--line-2);color:var(--mute);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--amber);color:var(--chalk);background:var(--amber-soft)}
+.facts-table td:first-child{width:56px}
+.facts-table .q{display:block;color:var(--faint);font-size:12.5px;margin-top:4px;font-style:italic}
+
+/* ---------- providers ---------- */
+.prov{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0;border:2px solid var(--line-2)}
+.pcard{padding:18px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:150px}
+.pcard h3{display:flex;justify-content:space-between;align-items:center;font-stretch:85%;font-size:19px}
+.pcard .state{font-size:12.5px;font-weight:500}
+.pcard.on .state{color:var(--green)}
+.pcard.off{opacity:.62}
+.pcard .models{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pcard{min-width:0}
+.pcard .models .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pcard .hint{font-size:12.5px;color:var(--faint);margin-top:10px}
+.tier1{border-color:var(--amber)!important;color:var(--chalk)!important}
+pre.synclog{font:12px/1.5 var(--mono);background:var(--ink-2);border:1px solid var(--line);padding:14px;max-height:320px;overflow:auto;white-space:pre-wrap;color:var(--mute);border-radius:var(--r)}
+
+@media (max-width:1100px){.live-grid{grid-template-columns:1fr}.side{position:static}.plan{grid-template-columns:1fr 1fr}.plan>div{border-bottom:2px solid var(--chalk)}}
+@media (max-width:720px){
+  .app{grid-template-columns:1fr}
+  .rail{position:fixed;bottom:0;top:auto;height:auto;width:100%;flex-direction:row;justify-content:space-around;padding:6px;border-right:0;border-top:1px solid var(--line);z-index:10}
+  .rail .mark{display:none}.rail a{width:auto;flex:1}
+  main{padding:24px 16px 100px}
+  .plan{grid-template-columns:1fr}
+  .ask textarea{font-size:18px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main menu">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" fill="none" stroke="#E6EDF3" stroke-width="2.5"/><path d="M3 20h14M23 3v17M23 26v11M17 20a6 6 0 0 1 6-6" fill="none" stroke="#E6EDF3" stroke-width="2.5"/><rect x="26" y="7" width="7" height="7" fill="#F0B341"/></svg>
+    <a href="#/" data-v="home"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>Research</a>
+    <a href="#/live" data-v="live"><span class="live-dot" id="liveDot"></span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><path d="M3 12h8M13 3v9M13 16v5"/></svg>Live</a>
+    <a href="#/runs" data-v="runs"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Reports</a>
+    <a href="#/providers" data-v="providers"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 8.5l3 7.5M16 8.5l-3 7.5M8.5 7h7"/></svg>Models</a>
+  </nav>
+
+  <main>
+    <!-- HOME -->
+    <section class="view" id="v-home" aria-labelledby="t-home">
+      <div class="hero">
+        <h1 id="t-home">Multi-Agent AI OSINT<span>Give it a topic. A team of AI agents from different providers splits it into rooms, searches the web in parallel and builds a report where every fact links to its source.</span></h1>
+        <form class="ask" id="askForm">
+          <label for="topic" class="sr" style="position:absolute;left:-9999px">Research topic</label>
+          <textarea id="topic" placeholder="e.g. Renewable energy projects in Azerbaijan, example.com, Company X" maxlength="500" required></textarea>
+          <div class="ask-bar">
+            <div class="seg" role="group" aria-label="Mode" id="modeSeg"></div>
+            <div class="opts">
+              <label>Report language
+                <select id="lang"><option value="en">English</option><option value="az">Azərbaycan</option><option value="ru">Русский</option><option value="tr">Türkçe</option></select>
+              </label>
+              <label title="Only providers that do not keep your data for training will be used"><input type="checkbox" id="sensitive"> Sensitive topic</label>
+              <button class="btn" id="startBtn" type="submit">Start research</button>
+            </div>
+          </div>
+        </form>
+        <div class="readiness" id="readiness">Loading…</div>
+      </div>
+
+      <div class="how">
+        <h2>How a research run works</h2>
+        <div class="plan">
+          <div><span class="n">1</span><h3>Gate</h3><p>Identifies the topic type and source languages. Stops requests aimed at collecting personal data about private individuals.</p></div>
+          <div><span class="n">2</span><h3>Coordinator</h3><p>Splits the topic into rooms that do not overlap: history, news, infrastructure, official sources.</p></div>
+          <div><span class="n">3</span><h3>Agents</h3><p>Each agent takes a room, searches and opens pages. It writes what it finds to the shared knowledge base and proposes new leads. When a model hits its limit, the work moves to another model.</p><div class="agents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div><span class="n">4</span><h3>Verifier</h3><p>Opens each fact's source and has it checked by a model from a different provider than the one that found it.</p></div>
+          <div><span class="n">5</span><h3>Analyst</h3><p>Writes the report only from facts in the knowledge base, with citations.</p></div>
+        </div>
+      </div>
+
+      <div class="recent" id="recentWrap" hidden>
+        <h2>Recent research</h2>
+        <ul id="recent"></ul>
+      </div>
+    </section>
+
+    <!-- LIVE -->
+    <section class="view" id="v-live" aria-labelledby="t-live">
+      <div id="liveEmpty" class="empty"><p>No research is running right now.</p><a class="btn" href="#/">Start new research</a></div>
+      <div id="liveBody" hidden>
+        <div class="head">
+          <div><h2 id="t-live">Research</h2><div class="muted" id="liveMeta"></div></div>
+        </div>
+        <div id="liveBanner"></div>
+        <ol class="steps" id="steps">
+          <li data-s="gate"><b>1</b>Gate</li><li data-s="plan"><b>2</b>Plan</li><li data-s="work"><b>3</b>Agents</li><li data-s="verify"><b>4</b>Verify</li><li data-s="report"><b>5</b>Report</li>
+        </ol>
+        <div class="metrics">
+          <div class="metric"><b id="mTime">0s</b><span>elapsed</span></div>
+          <div class="metric"><b id="mActive">0</b><span>active agents</span></div>
+          <div class="metric"><b id="mRooms">0</b><span>rooms</span></div>
+          <div class="metric"><b id="mTools">0</b><span>tool calls</span></div>
+          <div class="metric"><b id="mFacts">0</b><span>facts</span></div>
+          <div class="metric"><b id="mFallback">0</b><span>model switches</span></div>
+        </div>
+        <div class="live-grid">
+          <div class="floor" id="floor" aria-label="Floor plan of rooms"></div>
+          <aside class="side">
+            <div class="panel"><h3>Facts found <span class="muted" id="factCount"></span></h3><div class="feed" id="feed"><div class="fact muted">Facts will appear here.</div></div></div>
+            <div class="panel"><h3>Log</h3><div class="log" id="log" aria-live="polite"></div></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- RUNS -->
+    <section class="view" id="v-runs" aria-labelledby="t-runs">
+      <div class="head"><h2 id="t-runs">Reports</h2></div>
+      <div id="runsBody"></div>
+    </section>
+
+    <!-- RUN -->
+    <section class="view" id="v-run" aria-labelledby="t-run">
+      <div class="head">
+        <div><h2 id="t-run">Report</h2><div class="muted" id="runMeta"></div></div>
+        <div style="display:flex;gap:10px" id="runDl"></div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="report">Report</button>
+        <button role="tab" aria-selected="false" data-tab="facts">Facts</button>
+        <button role="tab" aria-selected="false" data-tab="rooms">Rooms</button>
+      </div>
+      <div id="tab-report" class="report"></div>
+      <div id="tab-facts" hidden></div>
+      <div id="tab-rooms" hidden></div>
+    </section>
+
+    <!-- PROVIDERS -->
+    <section class="view" id="v-providers" aria-labelledby="t-prov">
+      <div class="head">
+        <div><h2 id="t-prov">Models and providers</h2><div class="muted">Any provider with an API key connects automatically. Put keys in the <code>.env</code> file.</div></div>
+        <button class="btn ghost" id="syncBtn">Find working models</button>
+      </div>
+      <pre class="synclog" id="syncLog" hidden></pre>
+      <div class="prov" id="prov"></div>
+      <h2 style="margin:48px 0 16px">Tools</h2>
+      <table id="toolsTable"></table>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = async (path, opts) => {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && data.error) || ("HTTP " + r.status));
+  return data;
+};
+const post = (path, body) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body || {})});
+const fmtTime = s => s < 60 ? Math.round(s) + "s" : Math.floor(s/60) + "d " + String(Math.round(s%60)).padStart(2,"0") + "s";
+const rateCls = r => "rate c" + String(r || "F6").slice(-1);
+const KIND = {organization:"organization", event:"event", technology:"technology", domain_or_infra:"domain / infrastructure", public_figure:"public figure", private_individual:"private individual", general:"general"};
+
+let STATUS = null, MODE = "quick";
+
+/* ---------------- routing ---------------- */
+function route(){
+  const h = location.hash.replace(/^#\/?/, "");
+  const [v, arg] = h.split("/");
+  const view = v || "home";
+  document.querySelectorAll(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + view));
+  document.querySelectorAll(".rail a").forEach(a => a.classList.toggle("on", a.dataset.v === (view === "run" ? "runs" : view)));
+  if (view === "home") loadHome();
+  if (view === "runs") loadRuns();
+  if (view === "run") loadRun(+arg);
+  if (view === "providers") loadProviders();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------------- home ---------------- */
+async function loadStatus(){
+  STATUS = await api("/api/status");
+  return STATUS;
+}
+async function loadHome(){
+  try { await loadStatus(); } catch(e){ $("#readiness").innerHTML = `<span class="err">The server is not responding: ${esc(e.message)}</span>`; return; }
+  const modes = STATUS.modes || {};
+  const labels = {quick:"Quick", standard:"Standard", deep:"Deep"};
+  $("#modeSeg").innerHTML = ["quick","standard","deep"].filter(m => modes[m]).map(m => {
+    const b = modes[m].budget || {};
+    return `<button type="button" data-m="${m}" aria-pressed="${m===MODE}">${labels[m]}<small>${modes[m].max_workers} agents, ~${b.max_minutes} min</small></button>`;
+  }).join("");
+  $("#modeSeg").querySelectorAll("button").forEach(b => b.onclick = () => { MODE = b.dataset.m; $("#modeSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  $("#lang").value = STATUS.report_language || "az";
+  const active = STATUS.providers.filter(p => p.active);
+  const models = active.reduce((n, p) => n + p.models.length, 0);
+  const job = STATUS.job;
+  if (!active.length) $("#readiness").innerHTML = `<span class="err">No active providers.</span> Add at least one API key to <code>.env</code>, then reload this page.`;
+  else $("#readiness").innerHTML = `<b>${active.length} provider${active.length === 1 ? "" : "s"}, ${models} model${models === 1 ? "" : "s"}</b> ready: ${active.map(p => esc(p.id)).join(", ")}.` +
+      (job && job.status === "running" ? ` <a href="#/live">View the running research</a>` : "");
+  $("#startBtn").disabled = !active.length || (job && job.status === "running");
+  try {
+    const runs = (await api("/api/runs")).slice(0, 5);
+    $("#recentWrap").hidden = !runs.length;
+    $("#recent").innerHTML = runs.map(r => `<li><a href="#/run/${r.id}"><span class="muted">#${r.id}</span><span>${esc(r.topic)}</span><span class="status ${r.status}">${r.facts} facts</span></a></li>`).join("");
+  } catch(e){}
+}
+$("#askForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const topic = $("#topic").value.trim();
+  if (topic.length < 3) { $("#topic").focus(); return; }
+  $("#startBtn").disabled = true;
+  try {
+    const job = await post("/api/research", {topic, mode: MODE, lang: $("#lang").value, sensitive: $("#sensitive").checked});
+    startLive(job);
+    location.hash = "#/live";
+  } catch(e){
+    $("#readiness").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+    $("#startBtn").disabled = false;
+  }
+});
+$("#topic").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#askForm").requestSubmit(); } });
+
+/* ---------------- live ---------------- */
+const L = {job:null, since:0, rooms:new Map(), tools:0, fallback:0, phase:"gate", timer:null, factTimer:null, runId:null};
+
+function startLive(job){
+  clearTimeout(L.timer); clearInterval(L.factTimer);
+  Object.assign(L, {job, since:0, rooms:new Map(), tools:0, fallback:0, phase:"gate", runId:null});
+  $("#liveEmpty").hidden = true; $("#liveBody").hidden = false;
+  $("#t-live").textContent = job.params.topic;
+  $("#liveMeta").textContent = `Mode: ${job.params.mode}`;
+  $("#floor").innerHTML = ""; $("#log").innerHTML = ""; $("#liveBanner").innerHTML = "";
+  $("#feed").innerHTML = `<div class="fact muted">Facts will appear here.</div>`; $("#factCount").textContent = "";
+  setPhase("gate"); updateMetrics(0);
+  $("#liveDot").classList.add("show");
+  pollJob();
+  L.factTimer = setInterval(pollFacts, 3500);
+}
+async function pollJob(){
+  if (!L.job) return;
+  let snap;
+  try { snap = await api(`/api/jobs/${L.job.id}?since=${L.since}`); } catch(e){ L.timer = setTimeout(pollJob, 2000); return; }
+  if (!snap) return;
+  snap.events.forEach(handleEvent);
+  L.since = snap.next;
+  if (snap.run_id) L.runId = snap.run_id;
+  updateMetrics(snap.elapsed);
+  if (snap.status === "running") { L.timer = setTimeout(pollJob, 1000); return; }
+  finishLive(snap);
+}
+function setPhase(p){
+  const order = ["gate","plan","work","verify","report"];
+  L.phase = p;
+  const idx = order.indexOf(p);
+  document.querySelectorAll("#steps li").forEach((li, i) => { li.classList.toggle("ok", i < idx); li.classList.toggle("now", i === idx); });
+}
+function logLine(t, text, cls){
+  const el = document.createElement("div");
+  el.innerHTML = `<span class="t">${esc(fmtTime(t))}</span> <span class="${cls||""}">${esc(text)}</span>`;
+  const box = $("#log"); const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  box.appendChild(el); if (stick) box.scrollTop = box.scrollHeight;
+}
+function roomEl(key, room, objective, lead){
+  let r = L.rooms.get(key);
+  if (r) return r;
+  const el = document.createElement("div");
+  el.className = "room wait";
+  el.innerHTML = `<div class="rname"></div><div class="obj"></div><div class="trace"></div><div class="foot"><span class="who"></span><span class="cnt"></span></div>`;
+  el.querySelector(".rname").textContent = room.replace(/_/g, " ");
+  el.querySelector(".obj").textContent = objective;
+  if (lead) el.querySelector(".cnt").innerHTML = `<span class="tag lead">new lead</span>`;
+  $("#floor").appendChild(el);
+  r = {el, room, objective, status:"wait", task:null, models:new Set(), trace:[]};
+  L.rooms.set(key, r);
+  return r;
+}
+function renderTrace(r){
+  r.el.querySelector(".trace").innerHTML = r.trace.slice(-3).map(t => `<div class="${t.ok ? "" : "bad"}">${esc(t.text)}</div>`).join("");
+  r.el.querySelector(".who").innerHTML = [...r.models].slice(-2).map(m => `<span class="tag">${esc(m.split("/").slice(1).join("/") || m)}</span>`).join(" ");
+}
+function byTask(id){ for (const r of L.rooms.values()) if (r.task === id) return r; return null; }
+function handleEvent(e){
+  const d = e.detail || {}, t = e.t;
+  switch (e.kind){
+    case "providers": logLine(t, "Providers: " + d.join(", ")); break;
+    case "result":
+      if (e.actor === "gate"){ setPhase("plan"); logLine(t, `Gate: ${KIND[d.target_kind] || d.target_kind}, ${d.allowed ? "allowed" : "stopped"}`, d.allowed ? "g" : "e"); }
+      break;
+    case "rooms":
+      setPhase("work");
+      (d || []).forEach((s, i) => { const k = s.indexOf(": "); roomEl("plan" + i, s.slice(0, k), s.slice(k + 2)); });
+      logLine(t, `Coordinator drew ${d.length} rooms`);
+      break;
+    case "assign": {
+      let r = [...L.rooms.values()].find(x => !x.task && x.room === d.room && d.objective.startsWith(x.objective.slice(0, 40)));
+      if (!r) r = roomEl("task" + d.task, d.room, d.objective, true);
+      r.task = d.task; r.status = "active"; r.el.className = "room active";
+      logLine(t, `agent#${d.task} → ${d.room}`);
+      break;
+    }
+    case "tool": {
+      L.tools++;
+      const r = byTask(+String(e.actor).split("#")[1]);
+      const arg = Object.values(d.args || {})[0] || "";
+      if (r){ r.models.add(d.model || ""); r.trace.push({ok:d.ok, text:`${d.ok ? "✓" : "✗"} ${d.tool} ${String(arg).slice(0, 60)}`}); renderTrace(r); }
+      break;
+    }
+    case "finished": {
+      const r = byTask(+String(e.actor).split("#")[1]);
+      if (r){
+        r.status = d.status; r.el.className = "room " + (d.status === "done" ? "done" : d.status);
+        (d.models || []).forEach(m => r.models.add(m)); renderTrace(r);
+        r.el.querySelector(".cnt").textContent = `${d.new} new, ${d.confirm} confirmed` + (d.rejected ? `, ${d.rejected} rejected` : "");
+      }
+      logLine(t, `${e.actor} finished: ${d.new} new facts` + (d.rejected ? `, ${d.rejected} unsupported rejected` : ""), d.status === "done" ? "g" : "w");
+      break;
+    }
+    case "fallback": L.fallback++; logLine(t, `${d.model} hit its limit, switched model`, "w"); break;
+    case "disabled": logLine(t, `${d.model} disabled`, "e"); break;
+    case "triage": logLine(t, `Coordinator accepted ${d.accepted} of ${d.proposed} leads`); break;
+    case "room_saturated": logLine(t, `Room saturated: ${d}`); break;
+    case "phase": setPhase(d === "verification" ? "verify" : d === "report" ? "report" : L.phase); logLine(t, d === "verification" ? "Verification" : "Writing the report"); break;
+    case "done": if (e.actor === "verifier") logLine(t, `Verification: ${d.supported || 0} supported, ${d.contradicted || 0} contradicted, ${d.skipped || 0} skipped`, "g"); break;
+    case "budget_exhausted": logLine(t, "Budget used up, writing the report from what was found", "w"); break;
+  }
+}
+function updateMetrics(elapsed){
+  $("#mTime").textContent = fmtTime(elapsed || 0);
+  $("#mActive").textContent = [...L.rooms.values()].filter(r => r.status === "active").length;
+  $("#mRooms").textContent = L.rooms.size;
+  $("#mTools").textContent = L.tools;
+  $("#mFallback").textContent = L.fallback;
+}
+async function pollFacts(){
+  if (!L.runId) return;
+  try {
+    const data = await api(`/api/runs/${L.runId}`);
+    const facts = data.facts.slice().reverse();
+    $("#mFacts").textContent = facts.length; $("#factCount").textContent = facts.length || "";
+    if (facts.length) $("#feed").innerHTML = facts.map(f => `<div class="fact"><span class="${rateCls(f.rating)}">${esc(f.rating)}</span>${esc(f.statement)}<span class="src">${esc(f.domains.join(", "))}</span></div>`).join("");
+  } catch(e){}
+}
+function finishLive(snap){
+  clearInterval(L.factTimer); pollFacts();
+  $("#liveDot").classList.remove("show");
+  const res = snap.result || {};
+  if (snap.status === "done"){
+    setPhase("done"); document.querySelectorAll("#steps li").forEach(li => { li.classList.add("ok"); li.classList.remove("now"); });
+    const ans = res.stats && res.stats.answer;
+    $("#liveBanner").innerHTML = `<div class="banner"><div><b>Research complete.</b> <span class="muted">${res.stats ? res.stats.facts + " facts, " + fmtTime((res.stats.budget||{}).minutes * 60) : ""}</span></div><a class="btn" href="#/run/${res.run_id}">Open report</a>${ans ? `<div class="answer">${inline(ans)}</div>` : ""}</div>`;
+    logLine(snap.elapsed, "Done", "g");
+  } else {
+    $("#liveBanner").innerHTML = `<div class="banner bad"><div><b>${snap.status === "refused" ? "Request not run." : "Research failed."}</b> <span class="muted">${snap.status === "refused" ? "This tool is not for collecting personal data, addresses or locations of private individuals." : esc(res.message || "")}</span></div><a class="btn ghost" href="#/">New topic</a></div>`;
+  }
+}
+
+/* ---------------- runs ---------------- */
+async function loadRuns(){
+  const box = $("#runsBody");
+  try {
+    const runs = await api("/api/runs");
+    if (!runs.length){ box.innerHTML = `<div class="empty"><p>No research yet.</p><a class="btn" href="#/">Start your first research</a></div>`; return; }
+    box.innerHTML = `<table><thead><tr><th>#</th><th>Topic</th><th>Type</th><th>Mode</th><th>Facts</th><th>Status</th><th>Date</th></tr></thead><tbody>${
+      runs.map(r => `<tr class="click" data-id="${r.id}" tabindex="0"><td class="muted">${r.id}</td><td>${esc(r.topic)}</td><td class="muted">${esc(KIND[r.target_kind] || r.target_kind || "")}</td><td class="muted">${esc(r.mode)}</td><td>${r.facts}</td><td class="status ${esc(r.status)}">${esc(r.status)}</td><td class="muted">${new Date(r.created*1000).toLocaleString("en-GB")}</td></tr>`).join("")
+    }</tbody></table>`;
+    box.querySelectorAll("tr.click").forEach(tr => { const go = () => location.hash = "#/run/" + tr.dataset.id; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
+  } catch(e){ box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+/* ---------------- run detail ---------------- */
+let RUN = null, FILTER = "all";
+async function loadRun(id){
+  $("#tab-report").innerHTML = `<p class="muted">Loading…</p>`;
+  try {
+    const [data, rep] = await Promise.all([api(`/api/runs/${id}`), api(`/api/runs/${id}/report`)]);
+    RUN = data;
+    const m = data.run.meta || {};
+    $("#t-run").textContent = m.topic_normalized || data.run.topic;
+    $("#runMeta").textContent = `#${id}, ${KIND[m.target_kind] || "general"}, ${data.facts.length} facts, ${data.tasks.length} rooms`;
+    $("#runDl").innerHTML = rep.markdown ? `<a class="btn ghost" href="/api/runs/${id}/download?fmt=md">Download Markdown</a><a class="btn ghost" href="/api/runs/${id}/download?fmt=json">Download JSON</a>` : "";
+    let src = rep.markdown || "";
+    if (m.answer) src = src.replace(/^## (Qısa cavab|Short answer)\n+>[^\n]*\n*/m, "");
+    $("#tab-report").innerHTML = (m.answer ? `<div class="answer"><div style="font-size:13px;margin-bottom:6px;color:var(--amber)">Short answer</div>${inline(m.answer)}</div>` : "") +
+      (src ? md(src) : `<div class="empty"><p>This research has no report (${esc(data.run.status)}).</p></div>`);
+    renderFacts(); renderRooms();
+    selectTab("report");
+  } catch(e){ $("#tab-report").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+function selectTab(name){
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  ["report","facts","rooms"].forEach(t => $("#tab-" + t).hidden = t !== name);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+function renderFacts(){
+  const facts = RUN.facts;
+  const groups = {all:"All", strong:"Confirmed (1-2)", maybe:"Possible (3)", weak:"Weak (4-6)"};
+  const test = f => FILTER === "all" || (FILTER === "strong" && f.credibility <= 2) || (FILTER === "maybe" && f.credibility === 3) || (FILTER === "weak" && f.credibility >= 4);
+  const list = facts.filter(test);
+  $("#tab-facts").innerHTML = `<div class="filters">${Object.entries(groups).map(([k, v]) => `<button class="chip" data-f="${k}" aria-pressed="${k===FILTER}">${v}</button>`).join("")}</div>` +
+    (list.length ? `<table class="facts-table"><thead><tr><th>Rating</th><th>Fact</th><th>Room</th><th>Source</th></tr></thead><tbody>${list.map(f => `<tr>
+      <td><span class="${rateCls(f.rating)}">${esc(f.rating)}</span></td>
+      <td>${esc(f.statement)}${f.quote ? `<span class="q">“${esc(f.quote.slice(0, 220))}”${f.quote_verified ? " ✓" : ""}</span>` : ""}${f.verdict ? `<span class="q">Verification: ${esc(f.verdict)}</span>` : ""}</td>
+      <td class="muted">${esc(f.room)}</td>
+      <td>${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(new URL(u).hostname.replace(/^www\./, ""))}</a>`).join("<br>")}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No facts match this filter.</p>`);
+  $("#tab-facts").querySelectorAll(".chip").forEach(c => c.onclick = () => { FILTER = c.dataset.f; renderFacts(); });
+}
+function renderRooms(){
+  $("#tab-rooms").innerHTML = `<table><thead><tr><th>Room</th><th>Task</th><th>Status</th><th>Facts</th><th>Models</th></tr></thead><tbody>${
+    RUN.tasks.map(t => `<tr><td>${esc(t.room)}${t.origin === "lead" ? ` <span class="tag lead">lead</span>` : ""}</td><td>${esc(t.objective)}${t.summary ? `<span class="q muted" style="display:block;font-size:12.5px;margin-top:4px">${esc(t.summary)}</span>` : ""}</td><td class="status ${esc(t.status)}">${esc(t.status)}</td><td>${t.new_facts || 0}</td><td class="muted" style="font-size:12.5px">${esc(t.model || "")}</td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+/* ---------------- markdown ---------------- */
+function inline(s){
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  s = s.replace(/\[(F\d+)\]/g, '<a class="cite" href="#" data-f="$1">$1</a>');
+  return s;
+}
+function md(src){
+  const lines = src.replace(/\r/g, "").split("\n");
+  let out = [], i = 0;
+  while (i < lines.length){
+    const l = lines[i];
+    if (/^\s*$/.test(l)){ i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))){ out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); i++; continue; }
+    if (/^(-{3,}|\*{3,})\s*$/.test(l)){ out.push("<hr>"); i++; continue; }
+    if (/^\s*\|/.test(l)){
+      const rows = []; while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+      const body = rows.filter(r => !/^\s*\|[\s:|-]+\|\s*$/.test(r));
+      const [h, ...rest] = body;
+      out.push(`<table><thead><tr>${cells(h).map(c => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rest.map(r => `<tr>${cells(r).map(c => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+      continue;
+    }
+    if (/^\s*([-*+]|\d+\.)\s+/.test(l)){
+      const ordered = /^\s*\d+\./.test(l); const items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*+]|\d+\.)\s+/, ""));
+      out.push(`<${ordered ? "ol" : "ul"}>${items.map(x => `<li>${inline(x)}</li>`).join("")}</${ordered ? "ol" : "ul"}>`);
+      continue;
+    }
+    if (/^>\s?/.test(l)){
+      const q = []; while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, ""));
+      out.push(`<blockquote>${inline(q.join(" "))}</blockquote>`); continue;
+    }
+    const p = []; while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|\s*\||\s*([-*+]|\d+\.)\s|>|-{3,})/.test(lines[i])) p.push(lines[i++]);
+    if (!p.length) p.push(lines[i++]);
+    out.push(`<p>${inline(p.join(" "))}</p>`);
+  }
+  return out.join("\n");
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("a.cite");
+  if (!a) return;
+  e.preventDefault(); FILTER = "all"; renderFacts(); selectTab("facts");
+  const row = [...document.querySelectorAll("#tab-facts tbody tr")].find(tr => tr.textContent.includes(a.dataset.f));
+  if (row){ row.scrollIntoView({block:"center"}); }
+});
+
+/* ---------------- providers ---------------- */
+async function loadProviders(){
+  try { await loadStatus(); } catch(e){ $("#prov").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const ps = STATUS.providers.slice().sort((a, b) => (b.active - a.active) || a.id.localeCompare(b.id));
+  $("#prov").innerHTML = ps.map(p => {
+    const state = p.active ? "Active" : !p.enabled ? "Disabled" : "No key";
+    const hint = p.active ? (p.trains_on_data ? "Free tier may keep submitted data" : "Does not keep data for training") :
+      !p.enabled ? "Set enabled: true in config/providers.yaml" : `Add ${esc(p.key_env)} to .env`;
+    return `<div class="pcard ${p.active ? "on" : "off"}"><h3>${esc(p.id)} <span class="state">${state}</span></h3>
+      <div class="models">${p.models.map(m => `<span class="tag ${m.tier === 1 ? "tier1" : ""}" title="tier ${m.tier}, ${m.rpm} requests/min">${esc(m.name)}</span>`).join("")}</div>
+      <div class="hint">${hint}</div></div>`;
+  }).join("");
+  $("#toolsTable").innerHTML = `<thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody>${STATUS.tools.map(t => `<tr><td><code>${esc(t.name)}</code></td><td class="muted">${esc(t.description)}</td></tr>`).join("")}</tbody>`;
+}
+$("#syncBtn").onclick = async () => {
+  const btn = $("#syncBtn"), log = $("#syncLog");
+  btn.disabled = true; log.hidden = false; log.textContent = "Fetching model lists from providers…\n";
+  try {
+    const job = await post("/api/sync");
+    let since = 0;
+    const tick = async () => {
+      const s = await api(`/api/jobs/${job.id}?since=${since}`);
+      s.events.forEach(e => { log.textContent += e.detail + "\n"; }); since = s.next; log.scrollTop = log.scrollHeight;
+      if (s.status === "running") return setTimeout(tick, 1000);
+      log.textContent += "\n" + ((s.result && s.result.message) || "Done");
+      btn.disabled = false; loadProviders();
+    };
+    tick();
+  } catch(e){ log.textContent += e.message; btn.disabled = false; }
+};
+
+/* ---------------- boot ---------------- */
+(async () => {
+  try {
+    const job = await api("/api/jobs/current");
+    if (job && job.kind === "research"){
+      startLive(job);
+      if (job.status !== "running") $("#liveDot").classList.remove("show");
+    }
+  } catch(e){}
+  route();
+})();
+</script>
+</body>
+</html>

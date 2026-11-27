@@ -1,0 +1,39 @@
+# ---- Secrets: API keys live only in .env (never commit it) ----
+.env
+.env.*
+!.env.example
+
+# ---- Personal research data: topics, facts, reports, logs ----
+data/*
+!data/.gitkeep
+reports/*
+!reports/.gitkeep
+logs/
+*.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ---- Machine-specific model list (regenerate with: python -m osint sync) ----
+config/models_discovered.yaml
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

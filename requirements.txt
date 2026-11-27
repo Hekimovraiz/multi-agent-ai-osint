@@ -1,0 +1,11 @@
+# Required
+pyyaml>=6.0
+
+# Recommended: cleaner HTML text extraction (a built-in fallback is used without it)
+beautifulsoup4>=4.12
+
+# Recommended: key-free web search backend
+ddgs>=9.0
+
+# Tests
+pytest>=8.0

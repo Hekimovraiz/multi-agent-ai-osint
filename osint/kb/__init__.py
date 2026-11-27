@@ -1,0 +1,1 @@
+"""Ortaq bilik bazası."""
