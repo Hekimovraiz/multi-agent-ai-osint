@@ -16,7 +16,10 @@ API:
 from __future__ import annotations
 
 import asyncio
+import base64
+import hmac
 import json
+import os
 import threading
 import time
 import uuid
@@ -31,6 +34,11 @@ from .kb.store import KnowledgeBase
 from .providers.registry import build_providers, parse_providers
 
 STATIC = Path(__file__).resolve().parent / "webui"
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+MIN_PASSWORD_LEN = 12
+
+# Server-wide access settings, filled in by serve().
+ACCESS: dict[str, Any] = {"password": "", "public": False}
 LOG_FILE = Path(__file__).resolve().parent.parent / "logs" / "web.log"
 
 
@@ -201,12 +209,37 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:  # konsolu səs-küydən qoru
         pass
 
+    def _authorized(self) -> bool:
+        """HTTP Basic Auth. Only the password is checked; any user name is accepted."""
+        password = ACCESS["password"]
+        if not password:
+            return True
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Basic "):
+            return False
+        try:
+            _, _, given = base64.b64decode(header[6:].strip()).decode("utf-8").partition(":")
+        except Exception:
+            return False
+        return hmac.compare_digest(given.encode("utf-8"), password.encode("utf-8"))
+
+    def _deny(self) -> None:
+        body = b"Password required."
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Multi-Agent AI OSINT", charset="UTF-8"')
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _send(self, code: int, body: bytes, ctype: str, extra: dict[str, str] | None = None) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -222,6 +255,10 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         parts = [p for p in u.path.split("/") if p]
         q = parse_qs(u.query)
+        if parts == ["healthz"]:  # used by Render's health check; reveals nothing
+            return self._send(200, b"ok", "text/plain; charset=utf-8")
+        if not self._authorized():
+            return self._deny()
         try:
             if not parts or parts == ["index.html"]:
                 return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
@@ -258,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parts = [p for p in urlparse(self.path).path.split("/") if p]
+        if not self._authorized():
+            return self._deny()
         if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self._err(415, "JSON expected")
         try:
@@ -273,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
                 params = {"topic": topic[:500], "mode": body.get("mode") if body.get("mode") in ("quick", "standard", "deep") else "quick",
                           "lang": str(body.get("lang") or "")[:5], "sensitive": bool(body.get("sensitive"))}
                 return self._json(JOBS.start("research", params).snapshot(0))
-            if parts == ["api", "shutdown"]:
+            if parts == ["api", "shutdown"] and not ACCESS["public"]:
                 self._json({"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
@@ -298,15 +337,28 @@ def _stop_old_server(port: int) -> bool:
     return True
 
 
-def serve(port: int = 8765, open_browser: bool = True) -> None:
+def serve(port: int = 8765, open_browser: bool = True, host: str = "127.0.0.1") -> None:
+    """Start the web interface.
+
+    Local use (default): binds 127.0.0.1, no password needed.
+    Hosting (e.g. Render): bind 0.0.0.0; OSINT_PASSWORD must then be set, so the
+    research tool and the API keys behind it are never open to the whole internet.
+    """
     load_env()
+    public = host not in LOCAL_HOSTS
+    password = os.environ.get("OSINT_PASSWORD", "").strip()
+    if public and len(password) < MIN_PASSWORD_LEN:
+        wlog(f"XƏTA / ERROR: serving on {host} requires OSINT_PASSWORD with at least {MIN_PASSWORD_LEN} characters.")
+        raise SystemExit(2)
+    ACCESS.update(password=password, public=public)
+
     httpd = None
     for attempt in range(3):
         try:
-            httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            httpd = ThreadingHTTPServer((host, port), Handler)
             break
         except OSError:
-            if attempt == 0 and _stop_old_server(port):
+            if not public and attempt == 0 and _stop_old_server(port):
                 wlog("Köhnə server dayandırıldı, yenisi başladılır...")
                 continue
             if attempt < 2:
@@ -315,10 +367,18 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
             wlog(f"XƏTA: {port} portu başqa proqram tərəfindən tutulub. Açıq qalmış köhnə OSINT pəncərəsini bağlayın "
                  f"və ya başqa port seçin: python -m osint web --port 8766")
             raise SystemExit(1)
-    url = f"http://127.0.0.1:{port}/"
-    wlog(f"Multi-Agent AI OSINT interfeysi işləyir: {url}")
-    print("Dayandırmaq üçün bu pəncərəni bağlayın və ya Ctrl+C basın.", flush=True)
-    if open_browser:
+
+    shown = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+    url = f"http://{shown}:{port}/"
+    wlog(f"Multi-Agent AI OSINT interfeysi işləyir: {url}" + (" (parol qorunur / password protected)" if password else ""))
+    if os.environ.get("OSINT_AUTO_SYNC", "").strip() in ("1", "true", "yes"):
+        try:
+            JOBS.start("sync", {})
+            wlog("İşlək modellər axtarılır (OSINT_AUTO_SYNC)...")
+        except RuntimeError:
+            pass
+    if open_browser and not public:
+        print("Dayandırmaq üçün bu pəncərəni bağlayın və ya Ctrl+C basın.", flush=True)
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()

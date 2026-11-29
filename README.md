@@ -9,7 +9,7 @@
 <p align="center">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="AI providers" src="https://img.shields.io/badge/AI%20providers-19-F0B341">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-38%20passing-62C391">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-42%20passing-62C391">
   <img alt="Core dependencies" src="https://img.shields.io/badge/core%20dependencies-1-13293F">
   <img alt="Runs locally" src="https://img.shields.io/badge/runs-locally-2C4968">
 </p>
@@ -18,6 +18,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#web-interface">Web interface</a> ·
+  <a href="#deploy-to-render">Deploy</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#extending">Extending</a> ·
   <a href="#responsible-use">Responsible use</a>
@@ -53,6 +54,7 @@ A single chatbot answer is hard to trust. It is one model, from memory, with no 
 | **Web interface** | Live floor-plan view, reports, fact explorer with filters, provider management |
 | **Sensitive mode** | Uses only providers that do not keep submitted data for training; local Ollama / LM Studio supported |
 | **Offline demo** | `python -m osint demo` runs the whole pipeline with fake providers, no keys or internet |
+| **One-click hosting** | `render.yaml` deploys it to Render behind a password; keys stay in Render's environment settings |
 
 ## How it works
 
@@ -124,7 +126,7 @@ Reports are saved to `reports/` as Markdown and JSON.
 
 ## Web interface
 
-`python -m osint web` serves the interface on `127.0.0.1` only, so it is never reachable from other devices on your network.
+`python -m osint web` serves the interface on `127.0.0.1`, so by default it is not reachable from other devices. To put it online, see [Deploy to Render](#deploy-to-render).
 
 | Research | Report |
 |---|---|
@@ -137,12 +139,36 @@ Reports are saved to `reports/` as Markdown and JSON.
 - **Reports:** every past run; open one to see its short answer, full report, filterable fact table and rooms. Click a citation like `F3` to jump to the fact. Download as Markdown or JSON.
 - **Models:** which providers are active, their models, and a button that re-discovers working models.
 
+## Deploy to Render
+
+<a href="https://render.com/deploy?repo=https://github.com/Hekimovraiz/multi-agent-ai-osint"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render"></a>
+
+The repository includes a [Render Blueprint](render.yaml), so you can run the web interface online.
+
+1. Click the button above, or in the [Render Dashboard](https://dashboard.render.com) choose **New → Blueprint** and select this repository.
+2. Render asks for the API keys listed in `render.yaml`. Fill in the ones you have. You can add more later under the service's **Environment** tab, using the same names as in `.env.example`.
+3. After the first deploy, open **Environment** and copy `OSINT_PASSWORD`. Render generates it at random; you can replace it with your own (12 characters or more).
+4. Open the service URL. The browser asks for a login: enter any user name and that password.
+
+How hosting differs from running locally:
+
+- **A password is mandatory.** The server refuses to start on a public address without `OSINT_PASSWORD`, because anyone who can reach it could spend your API quotas.
+- **Free instances sleep.** A free Render web service spins down after 15 minutes without traffic and takes about a minute to wake up.
+- **Storage is temporary.** The free filesystem is reset on every restart, redeploy or spin-down, so past runs disappear. Download reports you want to keep.
+- **Models are re-discovered on start.** `OSINT_AUTO_SYNC=1` runs model discovery each time the service starts.
+
+To run the same mode anywhere else, bind to all interfaces and set a password:
+
+```bash
+OSINT_PASSWORD="a-long-random-password" python -m osint web --host 0.0.0.0 --port 8080 --no-browser
+```
+
 ## Command line
 
 | Command | Description |
 |---|---|
 | `python -m osint research "<topic>"` | Run a research. Options: `--mode quick\|standard\|deep`, `--workers N`, `--lang en`, `--sensitive`, `-v` |
-| `python -m osint web` | Start the web interface. Options: `--port 8765`, `--no-browser` |
+| `python -m osint web` | Start the web interface. Options: `--port` (default `$PORT` or 8765), `--host` (default 127.0.0.1; `0.0.0.0` for hosting, requires `OSINT_PASSWORD`), `--no-browser` |
 | `python -m osint sync [provider]` | Fetch each provider's current models, test them, save the working ones |
 | `python -m osint check [provider]` | Send a test request to every configured model |
 | `python -m osint providers` | Show which providers are active and which keys are missing |
@@ -220,7 +246,8 @@ osint/
 ├── demo.py              offline demo with fake providers and tools
 └── cli.py               command line
 config/                  providers, modes, room templates
-tests/                   38 offline tests
+tests/                   42 offline tests
+render.yaml              Render Blueprint for one-click hosting
 ```
 
 ## Extending
@@ -258,13 +285,13 @@ class MyProvider(Provider):
 python -m pytest -q
 ```
 
-38 tests run offline in a few seconds: JSON extraction from messy model output, fact de-duplication and corroboration, router fallback, sensitive mode, budgets, gate rules, adapter error mapping, HTML and search parsing, model tier detection, the web API, and a full end-to-end demo run with a hallucinated fact that must be rejected.
+42 tests run offline in a few seconds: JSON extraction from messy model output, fact de-duplication and corroboration, router fallback, sensitive mode, budgets, gate rules, adapter error mapping, HTML and search parsing, model tier detection, the web API and its password protection, and a full end-to-end demo run with a hallucinated fact that must be rejected.
 
 ## Privacy and security
 
 - **Your keys stay on your machine.** They are read from `.env`, which is in `.gitignore`. The web API never returns key values.
 - **Your research stays on your machine.** The knowledge base (`data/`), reports (`reports/`) and logs (`logs/`) are local and git-ignored.
-- **Local-only server.** The web interface binds to `127.0.0.1`.
+- **Local-only by default.** The web interface binds to `127.0.0.1`. On a public address it requires a password (HTTP Basic Auth over your host's HTTPS), and the remote shutdown endpoint is disabled.
 - **Free tiers may keep your data.** Some free AI tiers may use submitted text for training. Use sensitive mode, or a local model, for anything confidential.
 
 ## Responsible use

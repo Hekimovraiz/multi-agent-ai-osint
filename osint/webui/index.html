@@ -305,7 +305,7 @@ pre.synclog{font:12px/1.5 var(--mono);background:var(--ink-2);border:1px solid v
     <!-- PROVIDERS -->
     <section class="view" id="v-providers" aria-labelledby="t-prov">
       <div class="head">
-        <div><h2 id="t-prov">Models and providers</h2><div class="muted">Any provider with an API key connects automatically. Put keys in the <code>.env</code> file.</div></div>
+        <div><h2 id="t-prov">Models and providers</h2><div class="muted">Any provider with an API key connects automatically. Put keys in <code>.env</code>, or in your host's environment variables when deployed.</div></div>
         <button class="btn ghost" id="syncBtn">Find working models</button>
       </div>
       <pre class="synclog" id="syncLog" hidden></pre>
@@ -640,7 +640,7 @@ async function loadProviders(){
   $("#prov").innerHTML = ps.map(p => {
     const state = p.active ? "Active" : !p.enabled ? "Disabled" : "No key";
     const hint = p.active ? (p.trains_on_data ? "Free tier may keep submitted data" : "Does not keep data for training") :
-      !p.enabled ? "Set enabled: true in config/providers.yaml" : `Add ${esc(p.key_env)} to .env`;
+      !p.enabled ? "Set enabled: true in config/providers.yaml" : `Add ${esc(p.key_env)} to .env or to the host\'s environment variables`;
     return `<div class="pcard ${p.active ? "on" : "off"}"><h3>${esc(p.id)} <span class="state">${state}</span></h3>
       <div class="models">${p.models.map(m => `<span class="tag ${m.tier === 1 ? "tier1" : ""}" title="tier ${m.tier}, ${m.rpm} requests/min">${esc(m.name)}</span>`).join("")}</div>
       <div class="hint">${hint}</div></div>`;

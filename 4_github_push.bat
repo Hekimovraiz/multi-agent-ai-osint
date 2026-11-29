@@ -61,11 +61,10 @@ echo [4/6] Tehlukesizlik yoxlamasi kecdi: !COUNT! fayl, .env / data / logs / rep
 rem ---- 5. Commit ----
 "%GIT%" diff --cached --quiet
 if errorlevel 1 (
-    > "%TEMP%\osint_msg.txt" echo Initial commit: Multi-Agent AI OSINT
-    >> "%TEMP%\osint_msg.txt" echo.
-    >> "%TEMP%\osint_msg.txt" echo Multi-agent OSINT research system: 19 AI providers behind one adapter layer,
-    >> "%TEMP%\osint_msg.txt" echo router with automatic fallback, shared knowledge base, source verification
-    >> "%TEMP%\osint_msg.txt" echo with Admiralty ratings, local web interface and offline test suite.
+    set "MSG=%~1"
+    if not defined MSG set /p "MSG=Commit mesaji (bos buraxsaniz: Update): "
+    if not defined MSG set "MSG=Update"
+    > "%TEMP%\osint_msg.txt" echo !MSG!
     "%GIT%" commit -q -F "%TEMP%\osint_msg.txt"
     echo [5/6] Commit yaradildi.
 ) else (

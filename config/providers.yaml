@@ -38,21 +38,20 @@ providers:
     adapter: openai_compat
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
-    model_defaults: {json_mode: true, trains_on_data: false, rpm: 25, rpd: 1000}
+    model_defaults: {json_mode: true, trains_on_data: false, rpm: 10, rpd: 1000, max_concurrent: 1, context: 128000}
     models:
-      - {name: llama-3.3-70b-versatile, tier: 1, context: 128000}
-      - {name: openai/gpt-oss-120b, tier: 1, context: 128000}
-      - {name: qwen/qwen3-32b, tier: 2, context: 128000}
-      - {name: llama-3.1-8b-instant, tier: 3, rpm: 30, rpd: 10000, context: 128000}
+      - {name: openai/gpt-oss-120b, tier: 1}
+      - {name: qwen/qwen3.8-27b, tier: 2}
 
   gemini:
     adapter: openai_compat
     base_url: https://generativelanguage.googleapis.com/v1beta/openai
     api_key_env: GEMINI_API_KEY
-    model_defaults: {json_mode: true, trains_on_data: true, context: 1000000}
+    model_defaults: {json_mode: true, trains_on_data: true, context: 1000000, rpm: 5, rpd: 250, max_concurrent: 1, max_output: 4096}
     models:
-      - {name: gemini-2.5-flash, tier: 1, rpm: 8, rpd: 250, max_output: 4096}
-      - {name: gemini-2.5-flash-lite, tier: 2, rpm: 12, rpd: 1000}
+      - {name: gemini-3.6-flash, tier: 1}
+      - {name: gemini-3.5-flash, tier: 1}
+      - {name: gemini-3-flash-preview, tier: 2}
 
   mistral:
     adapter: openai_compat

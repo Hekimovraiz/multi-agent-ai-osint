@@ -1,0 +1,39 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploy: Render Dashboard -> New -> Blueprint -> select this repository.
+# API keys are NOT stored here. Render asks for each "sync: false" value when the
+# Blueprint is created; add or change keys later under the service's Environment tab.
+services:
+  - type: web
+    name: multi-agent-ai-osint
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m osint web --host 0.0.0.0 --no-browser
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # Login password for the web interface. Render generates a random one;
+      # read it in the Environment tab, or replace it with your own (12+ characters).
+      - key: OSINT_PASSWORD
+        generateValue: true
+      # Find the currently working models on every start (the disk is not persistent).
+      - key: OSINT_AUTO_SYNC
+        value: "1"
+      # AI providers: fill in the ones you have.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: MISTRAL_API_KEY
+        sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
+      # Search and page reading
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: EXA_API_KEY
+        sync: false
+      - key: JINA_API_KEY
+        sync: false

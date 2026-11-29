@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 import time
 from typing import Any
@@ -202,7 +203,7 @@ def cmd_report(args) -> int:
 def cmd_web(args) -> int:
     from .web import serve
 
-    serve(args.port, not args.no_browser)
+    serve(args.port, not args.no_browser, args.host)
     return 0
 
 
@@ -219,8 +220,6 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
     if sys.platform == "win32":
-        import os
-
         os.system("")  # Windows terminalında rəngləri aktivləşdirir
     load_env()
     ap = argparse.ArgumentParser(prog="osint", description="OSINT Multi-Agent Research System")
@@ -253,7 +252,9 @@ def main(argv: list[str] | None = None) -> int:
     rp.set_defaults(fn=cmd_report)
     sub.add_parser("demo", help="internetsiz sınaq").set_defaults(fn=cmd_demo)
     w = sub.add_parser("web", help="veb-interfeysi aç")
-    w.add_argument("--port", type=int, default=8765)
+    w.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8765), help="default: $PORT or 8765")
+    w.add_argument("--host", default=os.environ.get("OSINT_HOST") or "127.0.0.1",
+                   help="127.0.0.1 (local, default) or 0.0.0.0 for hosting; hosting requires OSINT_PASSWORD")
     w.add_argument("--no-browser", action="store_true")
     w.set_defaults(fn=cmd_web)
 

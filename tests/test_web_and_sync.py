@@ -62,7 +62,11 @@ def _post(url, body, ctype="application/json"):
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read())
+        raw = e.read()
+        try:
+            return e.code, json.loads(raw)
+        except ValueError:
+            return e.code, raw.decode("utf-8", "replace")
 
 
 def test_index_and_status(server):
@@ -103,3 +107,78 @@ def test_demo_report_has_short_answer(tmp_path, monkeypatch):
     assert "## Short answer" in text and "<answer>" not in text
     data = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
     assert data["meta"]["answer"].startswith("Acme Corporation was founded")
+
+
+# ---------------------------------------------------------------- hosting / auth
+@pytest.fixture()
+def public_server(tmp_path, monkeypatch):
+    from http.server import ThreadingHTTPServer
+
+    from osint import config, web
+
+    real_load = config.Settings.load
+    monkeypatch.setattr(web.Settings, "load", staticmethod(lambda mode=None: _with_db(real_load(mode), tmp_path)))
+    monkeypatch.setitem(web.ACCESS, "password", "correct-horse-battery")
+    monkeypatch.setitem(web.ACCESS, "public", True)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def _with_db(settings, tmp_path):
+    settings.db_path = str(tmp_path / "pub.db")
+    return settings
+
+
+def _auth_get(url, password):
+    import base64
+
+    req = urllib.request.Request(url)
+    if password is not None:
+        req.add_header("Authorization", "Basic " + base64.b64encode(f"user:{password}".encode()).decode())
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers)
+
+
+def test_password_required(public_server):
+    code, headers = _auth_get(public_server + "/", None)
+    assert code == 401 and "Basic" in headers.get("WWW-Authenticate", "")
+    assert _auth_get(public_server + "/api/status", "wrong-password")[0] == 401
+    assert _auth_get(public_server + "/", "correct-horse-battery")[0] == 200
+    assert _auth_get(public_server + "/api/runs", "correct-horse-battery")[0] == 200
+
+
+def test_healthz_open_and_post_protected(public_server):
+    assert _auth_get(public_server + "/healthz", None)[0] == 200
+    code, _ = _post(public_server + "/api/research", {"topic": "anything"})
+    assert code == 401
+
+
+def test_shutdown_disabled_when_public(public_server):
+    import base64
+
+    req = urllib.request.Request(public_server + "/api/shutdown", data=b"{}", method="POST",
+                                 headers={"Content-Type": "application/json",
+                                          "Authorization": "Basic " + base64.b64encode(b"u:correct-horse-battery").decode()})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req, timeout=10)
+    assert e.value.code == 404
+    assert _auth_get(public_server + "/healthz", None)[0] == 200  # still running
+
+
+def test_public_serve_refuses_without_password(monkeypatch):
+    from osint import web
+
+    monkeypatch.delenv("OSINT_PASSWORD", raising=False)
+    monkeypatch.setattr(web, "load_env", lambda: None)
+    with pytest.raises(SystemExit) as e:
+        web.serve(port=0, open_browser=False, host="0.0.0.0")
+    assert e.value.code == 2
+    monkeypatch.setenv("OSINT_PASSWORD", "short")
+    with pytest.raises(SystemExit):
+        web.serve(port=0, open_browser=False, host="0.0.0.0")
